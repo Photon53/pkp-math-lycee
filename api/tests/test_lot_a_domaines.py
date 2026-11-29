@@ -38,8 +38,9 @@ class TestDomaineEnregistre:
         assert set(session.scalars(select(models.Classe.domaine_code))) == {MATHS}
         # Chaque chapitre est rangé dans le domaine de son niveau : collège ou lycée.
         domaines = {(c.niveau, c.domaine_code) for c in session.scalars(select(models.Chapitre))}
-        assert {d for _, d in domaines} == {MATHS, "maths-college"}
-        assert all(d == ("maths-college" if n.value in ("6e", "5e", "4e", "3e") else MATHS) for n, d in domaines)
+        assert {d for _, d in domaines} == {MATHS, "maths-college", "francais-college"}
+        assert all(n.value in ("6e", "5e", "4e", "3e") for n, d in domaines if d == "francais-college")
+        assert all(d == ("maths-college" if n.value in ("6e", "5e", "4e", "3e") else MATHS) for n, d in domaines if d != "francais-college")
 
     def test_un_groupe_prend_un_niveau_de_son_domaine(self, client):
         h = connecter_enseignant(client, EMAIL_ANGLAIS_DEMO)
@@ -57,7 +58,7 @@ class TestFiltreDomaine:
         for chemin in ["/admin/classes", "/admin/contenu", "/admin/ressources"]:
             assert nb(chemin, ANGLAIS) == 0, chemin
             tout = len(client.get(chemin, headers=admin).json())
-            assert nb(chemin, MATHS) + nb(chemin, "maths-college") == tout, chemin
+            assert sum(nb(chemin, d) for d in (MATHS, "maths-college", "francais-college")) == tout, chemin
         assert client.get("/admin/eleves?domaine=anglais-college", headers=admin).json()["total"] == 0
         assert client.get("/admin/eleves?domaine=maths-lycee", headers=admin).json()["total"] > 0
         assert client.get("/admin/questions?domaine=anglais-college", headers=admin).json()["total"] == 0

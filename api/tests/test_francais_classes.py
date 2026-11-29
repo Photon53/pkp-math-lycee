@@ -14,6 +14,8 @@ chapitre: {code: FR5-CH, matiere: francais, rubrique: conjugaison, niveau: 5e, p
 competences:
   - code: FR5-PRES
     libelle: Conjuguer au présent
+    cours: Le présent de l'indicatif.
+    resume: Résumé.
     questions:
       - {code: FR5-PRES-01, difficulte: 1, type: texte, enonce: "finir, ils (présent) ?", solution: "finissent | ils finissent"}
 """
@@ -23,6 +25,12 @@ DOSSIER_FR = "francais/5e/tronc-commun/01-present.yaml"
 def importer_chapitre_fr(session, tmp_path) -> None:
     ecrire(tmp_path, CHAPITRE_FR, DOSSIER_FR)
     importer(session, charger(tmp_path), archiver_absentes=False)
+    # Ces scénarios contrôlent un programme réduit à un seul chapitre de français.
+    autres = session.scalars(select(models.Chapitre).where(
+        models.Chapitre.domaine_code == "francais-college", models.Chapitre.code != "FR5-CH"
+    ))
+    for chapitre in autres:
+        chapitre.masque = True
     session.commit()
 
 

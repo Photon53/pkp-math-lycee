@@ -363,13 +363,29 @@ class TestValidation:
         journal = client.get("/admin/journal?objet=dossier_francais", headers=prepare).json()
         assert journal["total"] == 1 and journal["elements"][0]["action"] == "valider"
 
-    def test_le_domaine_reste_impossible_a_ouvrir_au_public(self, client, prepare, fabrique):
+    def test_ouverture_publique_exige_du_contenu_pour_les_eleves(self, client, prepare, fabrique):
         _, val = _creer(client, prepare, "val@pkp.test", [{"role": "validateur", "domaine": DOMAINE}])
-        assert client.post(f"/francais/dossiers/{CODE}/valider", headers=val).status_code == 200
-        # Un dossier validé ne compte pas comme contenu ouvert aux élèves : pas de module élève (V2-D12).
-        assert _activer(client, prepare, public=True).status_code == 409
+        dossier = client.post(f"/francais/dossiers/{CODE}/valider", headers=val)
+        assert dossier.status_code == 200
+        assert dossier.json()["visible_eleves"] is False
+
+        with fabrique() as session:
+            chapitres = session.scalars(select(models.Chapitre).where(
+                models.Chapitre.domaine_code == DOMAINE, models.Chapitre.masque.is_(False)
+            )).all()
+            assert chapitres
+            for chapitre in chapitres:
+                chapitre.masque = True
+            session.commit()
+
+            assert _activer(client, prepare, public=True).status_code == 409
+            for chapitre in chapitres:
+                chapitre.masque = False
+            session.commit()
+
+        assert _activer(client, prepare, public=True).status_code == 200
         etats = {d["code"]: d["etat"] for d in client.get("/domaines/publics").json()}
-        assert etats[DOMAINE] == "en_preparation"
+        assert etats[DOMAINE] == "ouvert"
 
     def test_refus_motive_puis_nouvelle_version_a_relire(self, client, prepare, fabrique, tmp_path):
         _, val = _creer(client, prepare, "val@pkp.test", [{"role": "validateur", "domaine": DOMAINE}])
@@ -592,7 +608,9 @@ def test_maths_et_anglais_inchanges_par_le_francais(client, fabrique):
     for d in domaines:
         if d["code"] != DOMAINE:
             assert apres[d["code"]] == d
-    assert apres[DOMAINE]["nb_contenus"] == 0 and apres[DOMAINE]["public"] is False
+    avant_francais = next(d for d in domaines if d["code"] == DOMAINE)
+    assert apres[DOMAINE]["nb_contenus"] == avant_francais["nb_contenus"]
+    assert apres[DOMAINE]["public"] is False
     # Les espaces existants fonctionnent toujours.
     assert client.get("/enseignants/classes", headers=connecter_enseignant(client)).status_code == 200
     assert client.get("/anglais/seances", headers=connecter_enseignant(client, email=EMAIL_ANGLAIS_DEMO)).status_code == 200

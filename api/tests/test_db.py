@@ -44,7 +44,14 @@ class TestDonneesDeDemo:
             if not pkp_engine.corrige_automatiquement(exemplaires.domaine(q, None)):
                 continue  # rédaction (#162) : corrigée par un professeur
             exemplaire = exemplaires.domaine(q, exemplaires.nouveau_tirage(q))
-            assert pkp_engine.corriger(exemplaire, exemplaire.solution), q.enonce
+            reponses = (
+                pkp_engine.reponses_acceptees(exemplaire.solution)
+                if exemplaire.type is pkp_engine.TypeQuestion.TEXTE
+                else [exemplaire.solution]
+            )
+            assert reponses, q.enonce
+            for reponse in reponses:
+                assert pkp_engine.corriger(exemplaire, reponse), (q.enonce, reponse)
 
     def test_reponses_corrigees_par_le_moteur(self, demo):
         lina = demo.scalar(select(models.Eleve).where(models.Eleve.prenom == "Lina"))

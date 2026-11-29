@@ -24,9 +24,6 @@ def _preparer(client, session, tmp_path) -> dict:
     permissions.appliquer(session, prof, [*permissions.portees(prof), permissions.Portee(permissions.PROFESSEUR, "francais-college")], None)
     session.commit()
     chapitre = session.scalar(select(models.Chapitre).where(models.Chapitre.code == "FR5-CH"))
-    # Une leçon : sans elle, /cours/{id} répondrait 404 à tout le monde et le test du refus ne prouverait rien.
-    session.add(models.Lecon(competence_id=chapitre.competences[0].id, cours="Le présent de l'indicatif.", resume="Résumé."))
-    session.commit()
     return {"admin": admin, "prof_id": prof.id, "chapitre": chapitre.id, "competence": chapitre.competences[0].id}
 
 
