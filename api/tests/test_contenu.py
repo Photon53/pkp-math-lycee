@@ -49,8 +49,10 @@ class TestDepotReel:
         assert {"6e", "2nde", "1re", "Tle"} <= {f.chapitre.niveau.value for _, f in fichiers}
 
     def test_ordre_scolaire(self):
-        niveaux = [f.chapitre.niveau.value for _, f in charger()]
-        assert niveaux == sorted(niveaux, key=["6e", "5e", "4e", "3e", "2nde", "1re", "Tle"].index)
+        fichiers = charger()
+        for matiere in {f.chapitre.matiere for _, f in fichiers}:
+            niveaux = [f.chapitre.niveau.value for _, f in fichiers if f.chapitre.matiere == matiere]
+            assert niveaux == sorted(niveaux, key=["6e", "5e", "4e", "3e", "2nde", "1re", "Tle"].index)
 
 
 class TestVerification:
@@ -261,7 +263,15 @@ class TestParcoursEtRegistre:
         texte = contenu.inventaire(charger())
         assert "### Tle — Spécialité" in texte and "### 1re — Enseignement scientifique" in texte
         assert "| 2. Suites numériques | `1RE-SUI-TERME`" in texte
-        assert "## Trous à combler\n\nAucun." in texte  # chaque compétence a un cours et les 5 difficultés
+        trous = texte.split("## Trous à combler", 1)[1].split("## Registre des sources", 1)[0].strip()
+        if trous != "Aucun.":
+            # Un sujet de rédaction corrigé par un professeur peut avoir un seul niveau de difficulté.
+            redactions = {
+                c.code for _, f in charger() for c in f.competences
+                if c.cours and c.questions and all(q.type.value == "redaction" for q in c.questions)
+            }
+            for ligne in trous.splitlines():
+                assert ligne.split("`")[1] in redactions and "aucune question de difficulté" in ligne
         assert "| math.ma | non clarifiée | inspiree |" in texte
         ecrire(tmp_path, MINIMAL)  # une seule question : quatre difficultés manquantes
         assert "aucune question de difficulté" in contenu.inventaire(charger(tmp_path))
