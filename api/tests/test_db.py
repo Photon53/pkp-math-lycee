@@ -12,8 +12,15 @@ from tests.conftest import NB_CHAPITRES, NB_COMPETENCES, NB_LECONS, NB_QUESTIONS
 
 @pytest.fixture
 def demo(session):
-    charger_demo(session)
+    """Base de démo déjà chargée : copie de `bases_modeles` (voir `db_url`), sans recharger la banque."""
     return session
+
+
+def test_chargement_de_la_demo_sur_une_base_vide(session):
+    """Le chargement lui-même, sur une base seulement migrée (une fois, pas dans chaque test)."""
+    assert compter(session, models.Enseignant) == 0
+    assert charger_demo(session) is True
+    assert compter(session, models.Enseignant) == 3 and compter(session, models.Question) == NB_QUESTIONS
 
 
 def compter(session, modele) -> int:
@@ -44,14 +51,8 @@ class TestDonneesDeDemo:
             if not pkp_engine.corrige_automatiquement(exemplaires.domaine(q, None)):
                 continue  # rédaction (#162) : corrigée par un professeur
             exemplaire = exemplaires.domaine(q, exemplaires.nouveau_tirage(q))
-            reponses = (
-                pkp_engine.reponses_acceptees(exemplaire.solution)
-                if exemplaire.type is pkp_engine.TypeQuestion.TEXTE
-                else [exemplaire.solution]
-            )
-            assert reponses, q.enonce
-            for reponse in reponses:
-                assert pkp_engine.corriger(exemplaire, reponse), (q.enonce, reponse)
+            # Réponse courte : `solution` peut lister plusieurs réponses acceptées (« a | b »), comme en français.
+            assert pkp_engine.corriger(exemplaire, pkp_engine.reponse_modele(exemplaire)), q.enonce
 
     def test_reponses_corrigees_par_le_moteur(self, demo):
         lina = demo.scalar(select(models.Eleve).where(models.Eleve.prenom == "Lina"))

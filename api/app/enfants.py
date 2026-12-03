@@ -299,10 +299,18 @@ def choix(enfant: models.Enfant, deja: bool = False):
 
 
 def rechercher(
-    session: Session, niveau=None, q: str = "", limite: int = 50, sans_classe: bool = False
+    session: Session, niveau=None, q: str = "", limite: int = 50, sans_classe: bool = False,
+    structures: set[str] | None = None,
 ) -> list[models.Enfant]:
-    """`sans_classe` : seulement les enfants inscrits nulle part (ni classe de maths, ni groupe d'anglais)."""
+    """`sans_classe` : seulement les enfants inscrits nulle part (ni classe de maths, ni groupe d'anglais).
+
+    `structures` (#288) : seulement les enfants inscrits dans une classe ou un groupe de ces associations.
+    """
     filtres = []
+    if structures is not None:
+        from app.structures import enfant_dans
+
+        filtres.append(enfant_dans(structures))
     if sans_classe:
         filtres += [~models.Enfant.inscriptions.any(), ~models.Enfant.inscriptions_anglais.any()]
     if niveau is not None:
