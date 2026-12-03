@@ -41,7 +41,24 @@ jobs:
             fi
           done
           echo "Aucune suppression automatique, aucun transfert de code commercial."
+          echo "BOUSSOLE_SHA=$(git -C source rev-parse HEAD)" >> "$GITHUB_ENV"
           git -C destination status --short
+
+      # Issue #85 : les inventaires suivent les contenus copiés, sinon la CI de la PR échoue.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Regenerer les inventaires et verifier les contenus
+        shell: bash
+        working-directory: destination
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet -e "./engine" -e "./api"
+          cd api
+          python -m app.contenu inventaire
+          python -m app.contenu corrections
+          python -m app.contenu verifier
 
       - name: Creer une Pull Request de validation
         env:
@@ -58,9 +75,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
-          git add -- contenu referentiels
+          git add -- contenu referentiels docs/CONTENU-INVENTAIRE.md docs/audit/CORRIGES-INVENTAIRE.md
           git commit -m "Synchroniser les contenus pedagogiques depuis Boussole"
           git push origin "HEAD:refs/heads/$branch"
           gh pr create --repo "${GITHUB_REPOSITORY}" --base main --head "$branch" --draft \
             --title "Synchronisation pedagogique Boussole vers PKP" \
-            --body "Synchronisation manuelle des dossiers contenu/ et referentiels/ depuis Boussole main. Aucune suppression automatique. Verifier les differences et l'absence de fonctions commerciales avant fusion. La branche main de PKP n'est pas modifiee automatiquement."
+            --body "Synchronisation manuelle des dossiers contenu/ et referentiels/ depuis Boussole main. Aucune suppression automatique. Source : Boussole main ${BOUSSOLE_SHA}. Inventaires des contenus et des corriges regeneres. Verifier les differences et l'absence de fonctions commerciales avant fusion. Si la CI echoue sur des contenus plus recents que le code de PKP, reprendre d'abord le code de Boussole (puis scripts/marque-pkp.py). La branche main de PKP n'est pas modifiee automatiquement."
