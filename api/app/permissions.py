@@ -190,10 +190,18 @@ def domaines_valides(enseignant: models.Enseignant) -> set[str]:
 
 
 DOMAINES_MATHS = (MATHS_COLLEGE, MATHS_LYCEE)
+DOMAINES_FRANCAIS = ("francais-college", "francais-lycee")
+# Contenus validés question par question (chapitres YAML) : maths (#29) et français (#177, #217).
+DOMAINES_PAR_QUESTION = (*DOMAINES_MATHS, *DOMAINES_FRANCAIS)
+
+
+def valide_des_questions(enseignant: models.Enseignant) -> bool:
+    """Validateur d'au moins un domaine validé question par question : page « Validation » de l'espace professeur."""
+    return bool(domaines_valides(enseignant) & set(DOMAINES_PAR_QUESTION))
 
 
 def valide_les_maths(enseignant: models.Enseignant) -> bool:
-    """Validateur d'au moins un domaine de maths : page « Validation » de l'espace professeur (ticket #29)."""
+    """Validateur d'au moins un domaine de maths (ticket #29)."""
     return bool(domaines_valides(enseignant) & set(DOMAINES_MATHS))
 
 
@@ -230,10 +238,16 @@ PERMISSIONS = (
     "contenu.lire", "contenu.modifier", "contenu.soumettre", "contenu.valider", "contenu.publier",
     "comptes.gerer", "parents.gerer", "pilotage.global", "pilotage.domaine", "configuration",
     "prevalidation.ia",
+    # Issue #288 : gérer son association (administrateur d'association) ; ses élèves et familles (gestionnaire).
+    "association.gerer", "association.eleves",
 )
 PAR_ROLE = {
     PROFESSEUR: ("contenu.lire", "contenu.soumettre", "pilotage.domaine"),
     VALIDATEUR: ("contenu.lire", "contenu.valider", "contenu.publier"),
+}
+PAR_ROLE_ASSOCIATION = {  # Issue #288
+    "admin": ("association.gerer", "association.eleves"),
+    "gestionnaire": ("association.eleves",),
 }
 
 
@@ -245,6 +259,9 @@ def permissions_de(enseignant: models.Enseignant, domaine: str | None = None) ->
     for h in enseignant.habilitations:
         if domaine is None or h.domaine_code == domaine:
             accordees.update(PAR_ROLE[h.role])
+    for m in enseignant.appartenances:  # Issue #288
+        if m.structure.active and m.role in PAR_ROLE_ASSOCIATION:
+            accordees.update(PAR_ROLE_ASSOCIATION[m.role])
     return accordees
 
 

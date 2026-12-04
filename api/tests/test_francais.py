@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from app import francais
 from app.db import models
 from app.db.seed import EMAIL_ANGLAIS_DEMO
+from app.referentiel import StatutValidation
 from app.main import app
 from tests.conftest import connecter_admin, connecter_eleve, connecter_enseignant, entete
 from tests.test_anglais_validation import _connecter_eleve as connecter_eleve_anglais
@@ -324,11 +325,15 @@ class TestCorriges:
     def test_aucune_route_ne_recoit_de_reponse_d_eleve(self):
         chemins = {c: m for c, m in app.openapi()["paths"].items() if c.startswith("/francais")}
         # dont /francais/etat (#212), réservée aux administrateurs, l'export PDF, le suivi des classes et l'édition (#217)
-        assert len(chemins) == 30
+        assert len(chemins) == 35  # dont /francais/chapitres et /francais/chapitres/{chapitre_id} (lecture seule)
         assert set(chemins["/francais/etat"]) == {"get"}
+        # Tableau de bord du professeur (#231) : lecture seule.
+        assert set(chemins["/francais/classes/{classe_id}/tableau"]) == {"get"}
         assert set(chemins["/francais/dossiers/{code}/pdf/{public}"]) == {"get"}
         # Côté élève (#217) : quiz corrigé, auto-évaluation et réponses rédigées ; rien d'autre n'est reçu.
         assert {c: set(m) for c, m in chemins.items() if c.startswith("/francais/eleve")} == {
+            "/francais/eleve/accueil": {"get"},  # #231 : accueil Français, lecture seule
+            "/francais/eleve/redaction/{competence_id}": {"get"},  # #231 : consigne du sujet, lecture seule
             "/francais/eleve/dossiers": {"get"}, "/francais/eleve/dossiers/{code}": {"get"},
             "/francais/eleve/dossiers/{code}/quiz/{rang}": {"post"}, "/francais/eleve/dossiers/{code}/corriger": {"post"},
             "/francais/eleve/dossiers/{code}/auto-evaluation": {"put"},
@@ -363,29 +368,13 @@ class TestValidation:
         journal = client.get("/admin/journal?objet=dossier_francais", headers=prepare).json()
         assert journal["total"] == 1 and journal["elements"][0]["action"] == "valider"
 
-    def test_ouverture_publique_exige_du_contenu_pour_les_eleves(self, client, prepare, fabrique):
+    def test_le_domaine_reste_impossible_a_ouvrir_au_public(self, client, prepare, fabrique):
         _, val = _creer(client, prepare, "val@pkp.test", [{"role": "validateur", "domaine": DOMAINE}])
-        dossier = client.post(f"/francais/dossiers/{CODE}/valider", headers=val)
-        assert dossier.status_code == 200
-        assert dossier.json()["visible_eleves"] is False
-
-        with fabrique() as session:
-            chapitres = session.scalars(select(models.Chapitre).where(
-                models.Chapitre.domaine_code == DOMAINE, models.Chapitre.masque.is_(False)
-            )).all()
-            assert chapitres
-            for chapitre in chapitres:
-                chapitre.masque = True
-            session.commit()
-
-            assert _activer(client, prepare, public=True).status_code == 409
-            for chapitre in chapitres:
-                chapitre.masque = False
-            session.commit()
-
-        assert _activer(client, prepare, public=True).status_code == 200
+        assert client.post(f"/francais/dossiers/{CODE}/valider", headers=val).status_code == 200
+        # Un dossier validé ne compte pas comme contenu ouvert aux élèves : pas de module élève (V2-D12).
+        assert _activer(client, prepare, public=True).status_code == 409
         etats = {d["code"]: d["etat"] for d in client.get("/domaines/publics").json()}
-        assert etats[DOMAINE] == "ouvert"
+        assert etats[DOMAINE] == "en_preparation"
 
     def test_refus_motive_puis_nouvelle_version_a_relire(self, client, prepare, fabrique, tmp_path):
         _, val = _creer(client, prepare, "val@pkp.test", [{"role": "validateur", "domaine": DOMAINE}])
@@ -597,6 +586,31 @@ class TestCircuitAligneSurLAnglais:
 
 # --- Non-régression maths et anglais ------------------------------------------------------------------------
 
+def test_seules_les_questions_de_francais_validees_comptent_comme_contenu(client, fabrique):
+    """#177 : une question de chapitre importée « à valider » ne rend pas le domaine ouvrable au public."""
+    admin = connecter_admin(client)
+    assert _activer(client, admin).status_code == 200
+
+    def nb_contenus() -> int:
+        return {d["code"]: d for d in client.get("/admin/domaines", headers=admin).json()}[DOMAINE]["nb_contenus"]
+
+    assert nb_contenus() == 0
+    assert _activer(client, admin, public=True).status_code == 409
+    with fabrique() as s:
+        question = s.scalar(
+            select(models.Question)
+            .join(models.Competence, models.Question.competence_id == models.Competence.id)
+            .join(models.Chapitre, models.Competence.chapitre_id == models.Chapitre.id)
+            .where(models.Chapitre.domaine_code == DOMAINE)
+            .order_by(models.Question.id)
+            .limit(1)
+        )
+        assert question is not None, "le dépôt contient des chapitres de français (#177)"
+        question.statut_validation = StatutValidation.VALIDEE
+        s.commit()
+    assert nb_contenus() == 1
+
+
 def test_maths_et_anglais_inchanges_par_le_francais(client, fabrique):
     chiffres = client.get("/domaines/chiffres").json()
     admin = connecter_admin(client)
@@ -608,9 +622,8 @@ def test_maths_et_anglais_inchanges_par_le_francais(client, fabrique):
     for d in domaines:
         if d["code"] != DOMAINE:
             assert apres[d["code"]] == d
-    avant_francais = next(d for d in domaines if d["code"] == DOMAINE)
-    assert apres[DOMAINE]["nb_contenus"] == avant_francais["nb_contenus"]
-    assert apres[DOMAINE]["public"] is False
+    assert apres[DOMAINE]["nb_contenus"] == 0 and apres[DOMAINE]["public"] is False
+    # Les chapitres de français de #177 sont importés « à valider » : ils ne comptent pas comme contenu prêt.
     # Les espaces existants fonctionnent toujours.
     assert client.get("/enseignants/classes", headers=connecter_enseignant(client)).status_code == 200
     assert client.get("/anglais/seances", headers=connecter_enseignant(client, email=EMAIL_ANGLAIS_DEMO)).status_code == 200

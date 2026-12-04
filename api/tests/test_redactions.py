@@ -17,9 +17,8 @@ from tests.test_classes_pilotes import _classe_pilote, _preparer
 from tests.test_contenu import ecrire, erreurs
 
 TEXTE = "Il était une fois un dragon qui n'aimait pas le feu. RÉDACTION-TÉMOIN."
-# Un rang hors du catalogue de 5e évite la reprise d'un chapitre existant à l'import.
 SUJET_REDACTION = """
-chapitre: {code: FR5-RED, matiere: francais, rubrique: redaction, niveau: 5e, parcours: tronc-commun, ordre: 80, titre: Raconter}
+chapitre: {code: FR5-RED, matiere: francais, rubrique: redaction, niveau: 5e, parcours: tronc-commun, ordre: 92, titre: Raconter}
 competences:
   - code: FR5-RED-C
     libelle: Écrire un court récit
@@ -45,7 +44,7 @@ def ouverte(monkeypatch):
 def classe(client, session, tmp_path, ouverte):
     """Classe pilote de français (Lina) avec un sujet de rédaction ; classe révoquée (Noé)."""
     ctx = _preparer(client, session, tmp_path)
-    ecrire(tmp_path, SUJET_REDACTION, "francais/5e/tronc-commun/80-raconter.yaml")
+    ecrire(tmp_path, SUJET_REDACTION, "francais/5e/tronc-commun/02-raconter.yaml")
     importer(session, charger(tmp_path), archiver_absentes=False)
     session.commit()
     ctx["classe"], ctx["lina"] = _classe_pilote(client, ctx, "Lina")
@@ -71,8 +70,18 @@ def test_fin_d_annee_scolaire():
 
 def test_sujet_de_redaction_seulement_dans_la_rubrique_redaction(tmp_path):
     ecrire(tmp_path, SUJET_REDACTION.replace("rubrique: redaction", "rubrique: conjugaison"),
-           "francais/5e/tronc-commun/80-raconter.yaml")
+           "francais/5e/tronc-commun/02-raconter.yaml")
     assert "réservés aux chapitres de diagnostic" in erreurs(tmp_path)
+
+
+def test_inventaire_sans_cinq_difficultes_pour_un_sujet(tmp_path):
+    """#177 : un sujet de rédaction n'est jamais servi par le moteur adaptatif ; l'inventaire n'y signale pas de trou
+    de difficulté (le cours reste exigé)."""
+    from app import contenu
+
+    ecrire(tmp_path, SUJET_REDACTION, "francais/5e/tronc-commun/02-raconter.yaml")
+    texte = contenu.inventaire(charger(tmp_path))
+    assert "aucune question de difficulté" not in texte and "`FR5-RED-C` (Écrire un court récit) : pas de cours" in texte
 
 
 def test_fermee_par_defaut(client, session, tmp_path):
