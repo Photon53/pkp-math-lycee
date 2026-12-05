@@ -18,6 +18,14 @@ Cette proposition n'active aucun déploiement et ne modifie pas les branches pro
 5. Sauvegarder, documenter le SHA déployé et préparer le retour arrière.
 6. Autoriser manuellement la publication après recette ; ne jamais déclencher un déploiement de production depuis une PR.
 
+## Contenus de Boussole jamais repris dans PKP
+Lors d'une reprise du code de Boussole Maîtrise+, ces fichiers restent hors du dépôt PKP (#88) : un conflit
+« supprimé ici, modifié dans Boussole » se résout en les laissant supprimés.
+- Décisions commerciales du registre : `docs/decisions/v2-d1.md` (premier client), `v2-d2.md` (essai gratuit),
+  `v2-d5.md` (statut et TVA du vendeur), `v2-d7.md` (domaines vendus), `v2-d9.md` (offre Découverte),
+  `v2-d14.md` (abonnement). Après la reprise, relancer `python3 scripts/decisions.py index` et vérifier que les
+  fiches `v2-d4`, `v2-d8`, `conv-2` et `pilot-1` gardent leur formulation PKP, sans prix ni vente.
+
 ## Critères de sortie
 - Branche associative dédiée, protections et CI contrôlées par un administrateur GitHub.
 - Flux de sélection reproductible et documenté.
