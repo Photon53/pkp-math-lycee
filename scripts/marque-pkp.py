@@ -30,6 +30,11 @@ EXCLUS = {
     "web/src/Accueil.jsx",
     "web/src/tests/accueil.test.jsx",
     "web/src/tests/accueils.test.jsx",
+    # La page « Les enseignements » (#327 de Boussole) lit sa marque dans marque.js ; son test vérifie les deux
+    # variantes, dont l'absence de « Boussole » dans la variante PKP.
+    "web/src/tests/enseignements.test.jsx",
+    # Donnée d'exemple d'un contenu (champ `source`), pas un texte affiché à la marque.
+    "web/src/tests/file-validation.test.jsx",
 }
 
 # Remplacements exacts, dans l'ordre (les plus précis d'abord).
