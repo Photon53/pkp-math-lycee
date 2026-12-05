@@ -1,18 +1,22 @@
 # Cahier des charges — PKP Éducation V2
 
-**Statut :** version 2.4 de cadrage, à valider · **Date :** 3 novembre 2026 (historique en § 17)
-**Objet :** préparer PKP à devenir un service payant, multi-matières et multi-rôles, en s'appuyant sur ce qui
-existe déjà. Ce document fusionne le cahier des charges commercial du 30 octobre (v1.1) et la proposition
+**Statut :** version 2.5 de cadrage, à valider · **Date :** 3 novembre 2026, version PKP Éducation du 5 décembre 2026 (historique en § 17)
+**Objet :** préparer PKP Éducation, service associatif, à devenir multi-matières et multi-rôles, en s'appuyant sur ce
+qui existe déjà. Ce document fusionne le cahier des charges du 30 octobre (v1.1) et la proposition
 d'architecture « PKP Éducation V2.0 » du 3 novembre, confrontés au code. Il fixe le périmètre, l'ordre des lots,
 les exigences, les critères de recette et les décisions encore ouvertes.
 
-Logique retenue : **Fiabiliser → Administrer → Valider → Mesurer → Commercialiser → Élargir.**
+Logique retenue : **Fiabiliser → Administrer → Valider → Mesurer → Ouvrir → Élargir.**
 
 Deux règles s'appliquent à tous les lots :
 - **étendre plutôt que réécrire** : on ajoute des champs, des tables et des écrans sans casser les routes ni les
   connexions existantes ; on ne retire un ancien composant qu'après recette du nouveau ;
-- **préparer la vente sans l'annoncer** : tant que le lot 1 n'est pas recetté, rien de commercial n'apparaît sur le
-  site public (inscription fermée par réglage, pas de page tarifs en ligne).
+- **préparer l'ouverture sans l'annoncer** : tant que le lot 1 n'est pas recetté, l'inscription reste fermée par
+  réglage et les pages d'inscription ne sont pas publiées.
+
+PKP Éducation ne publie aucune information commerciale (`docs/PKP-LIVRAISON-ASSOCIATIVE.md`) : offres, prix, essai,
+abonnements, paiement et facturation, présents dans la version de cadrage, relèvent de Boussole Maîtrise+ et sont
+retirés de ce document (#88).
 
 ---
 
@@ -36,7 +40,7 @@ mise à jour (`git pull`) avant tout développement.
 | Questions non validées | Réglage `PKP_SERVIR_QUESTIONS_NON_VALIDEES`, **choix explicite obligatoire en production** | `config.py` | Valeur par défaut `true` en développement ; à passer à `false` chapitre par chapitre (E0.4) |
 | Tableau de bord admin | Professeurs et élèves actifs, séances, réponses, taux de réussite, courbes par jour, réussite par chapitre, questions difficiles, couverture, ressources, export CSV | `statistiques.py`, `admin/TableauDeBord.jsx` | **Maths seulement : l'anglais n'est compté nulle part.** Pas de vue par professeur, ni de suivi de la validation, ni de distinction « pas de données » / « zéro » |
 | Journal | Actions de l'admin tracées (qui, quoi, quand, sur quoi) | `models.JournalAdmin`, `admin/Journal.jsx` | Ne couvre pas les décisions de relecture des maths |
-| Paiement, e-mail | Aucun | — | Tout est à faire |
+| E-mail | Aucun | — | À faire (lot 1) |
 | RGPD | Minimisation (prénom seul), purge des inactifs, aucun traceur, CSP stricte | `docs/RGPD.md`, `purge.py` | À adapter au rôle de sous-traitant (§ 12.1) et aux comptes parents (mineurs) |
 | Qualité | Environ 375 tests Python (API et moteur) et 77 tests du front, vérification du contenu en CI | `api/tests`, `engine/tests`, `web/src/tests` | Suite à exécuter et à garder verte comme référence avant chaque lot |
 | Exploitation | Docker Compose (PostgreSQL, API, purge, Caddy), script d'installation Oracle Linux, fiches d'exploitation | `deploy/`, `docs/` | Sauvegardes **manuelles** ; ni supervision ni alertes ; domaine provisoire |
@@ -45,33 +49,15 @@ mise à jour (`git pull`) avant tout développement.
 leçons, validation de l'anglais et tableau de bord existent. Ce qui manque est de trois ordres :
 1. **une structure commune** (matière × cycle, rôles avec périmètre, circuit de validation unique) ;
 2. **une administration utilisable au quotidien** (parents, comptes, tableau de bord multi-matières) ;
-3. **ce qui permet d'encaisser** (contenu validé et corrigé, inscription, paiement, documents juridiques).
+3. **ce qui permet d'ouvrir le service** (contenu validé et corrigé, inscription, documents juridiques).
 
 ---
 
-## 2. Cible et offres
+## 2. Cible
 
-### 2.1 Premier client
-
-**Hypothèse retenue : l'enseignant indépendant ou le professeur particulier qui paie lui-même son abonnement.**
-Il décide seul, paie par carte et utilise le produit tel qu'il est. Le centre de soutien vient ensuite, avec la même
-base technique plus une notion d'organisation (lot 1-bis). C'est la décision **D1**, à confirmer (§ 15).
-
-### 2.2 Offres (prix à tester, non définitifs)
-
-| Offre | Pour qui | Prix de départ à tester | Lot |
-|---|---|---|---|
-| **Découverte** (gratuite) | Enseignant qui évalue | 1 classe, 10 élèves, fonctions limitées (décision **D9**) | 1 |
-| **PKP Enseignant** | Enseignant indépendant | 49 €/an (ou 6 €/mois) : 5 classes, 150 élèves, par matière souscrite | 1 |
-| **PKP Centre** | Centre de soutien | 2 à 4 € par élève et par an, plusieurs enseignants | 1-bis |
-| **PKP Famille** | Parents | 49 €/an, Pass examen | après la V2 |
-
-**Exigence :** les plafonds, les fonctions et les **domaines inclus** dans chaque offre sont des **données** (table
-`offre`), modifiables sans redéploiement. Les prix vivent dans Stripe.
-
-**Point d'attention :** un professeur particulier suit souvent moins de 10 élèves. L'offre gratuite doit se distinguer
-par les fonctions (corrigés détaillés limités, pas de vue de classe ni de devoirs) ou par une durée, pas seulement par
-le volume (décision **D9**).
+PKP Éducation s'adresse aux enseignants de l'association et à leurs élèves, puis aux familles. Ce document ne fixe ni
+offre, ni prix, ni abonnement. S'il faut des plafonds (classes, élèves, domaines par compte), ce sont des **données**
+modifiables sans redéploiement, pas des constantes du code.
 
 ---
 
@@ -81,7 +67,7 @@ le volume (décision **D9**).
 
 Un **domaine** est le couple matière × cycle. Les six domaines existent dans la configuration dès la V2 ; chacun a deux
 interrupteurs indépendants : **actif** (visible par les admins, professeurs et validateurs, pour produire du contenu)
-et **public** (ouvert aux élèves et à la vente).
+et **public** (ouvert aux élèves).
 
 | Domaine | Niveaux | État du code | Ouverture publique proposée |
 |---|---|---|---|
@@ -198,16 +184,16 @@ sujet d'examen (lot 2) et contenus de français.
 
 | Lot | Contenu | Livrable | Dépend de |
 |---|---|---|---|
-| **0 — Fiabilisation pédagogique** | Corrections détaillées, relecture des questions, outil IA de brouillon | Banque fiable et vendable | — (en continu) |
+| **0 — Fiabilisation pédagogique** | Corrections détaillées, relecture des questions, outil IA de brouillon | Banque fiable | — (en continu) |
 | **A — Administration et rôles** | Domaines, habilitations, refonte de la navigation admin, comptes de tous les rôles, gestion des parents | Une admin pratique au quotidien | — |
 | **B — Validation unifiée** | Cycle de vie commun, versions des questions, file de relecture, publication sécurisée | Un seul circuit pour maths et anglais | A |
 | **C — Pilotage** | Tableaux de bord global, par domaine, anglais, professeurs, validation | Piloter le site avec des chiffres fiables | A, B |
-| **1 — Commercialisation enseignant** | Inscription, e-mails, offres, Stripe, droits, plafonds, juridique, exploitation | Un enseignant s'inscrit, paie et utilise PKP sans intervention | 0 (chapitres vendus), A |
-| **2 — Préparation aux examens** | Épreuve anticipée de 1re, Bac, devoirs, simulations | Offre différenciante | 1 en recette |
+| **1 — Ouverture aux enseignants** | Inscription, e-mails, droits, plafonds, juridique, exploitation | Un enseignant s'inscrit et utilise PKP sans intervention | 0 (chapitres ouverts), A |
+| **2 — Préparation aux examens** | Épreuve anticipée de 1re, Bac, devoirs, simulations | Parcours d'examen | 1 en recette |
 | **D — Nouveaux domaines** | Ouverture de Maths collège, Anglais lycée, puis Français | Élargissement | B, contenu validé |
 
 Règles d'ordre :
-- **aucune mise en vente avant la fin du lot 0 sur les chapitres proposés à la vente** ;
+- **aucun chapitre ouvert aux élèves avant la fin du lot 0 sur ce chapitre** ;
 - le lot 0 est surtout du travail d'enseignant : il avance en parallèle des lots A et B ;
 - un domaine ne passe `public` que s'il atteint le seuil de couverture fixé par la décision **D13**.
 
@@ -248,7 +234,7 @@ Le modèle a déjà les champs `auteur` et `correction` (JSON). Le lot 0 fixe le
   `web/scripts/verifier-katex.mjs`) ; un `correction.resultat` que le moteur ne juge pas équivalent à `solution`.
 - **E0.3** L'élève voit la correction **après** sa réponse, juste ou fausse. La route vérifie côté serveur qu'il a déjà
   répondu dans la séance (sinon 403). Chaque consultation est enregistrée (indicateur du § 14).
-- **E0.4** `PKP_SERVIR_QUESTIONS_NON_VALIDEES=false` en production dès que les chapitres vendus sont validés. Un
+- **E0.4** `PKP_SERVIR_QUESTIONS_NON_VALIDEES=false` en production dès que les chapitres ouverts sont validés. Un
   chapitre sans question publiée n'est pas proposable par l'enseignant.
 
 ### 5.2 Relecture
@@ -276,7 +262,7 @@ Le modèle a déjà les champs `auteur` et `correction` (JSON). Le lot 0 fixe le
 2. Avec `PKP_SERVIR_QUESTIONS_NON_VALIDEES=false`, une question non publiée n'est jamais servie (test automatisé).
 3. L'élève voit la correction après une réponse fausse ; la consultation est enregistrée.
 4. Demander la correction d'une question pas encore répondue renvoie 403 (test automatisé).
-5. L'inventaire montre que les chapitres mis en vente sont validés et corrigés à 100 %.
+5. L'inventaire montre que les chapitres ouverts aux élèves sont validés et corrigés à 100 %.
 
 ---
 
@@ -293,7 +279,7 @@ lycée, Français collège, Français lycée) qui filtre tout ce qui s'affiche :
 | **Comptes** | Équipe (admins, professeurs, validateurs), parents, élèves, classes et groupes | `Professeurs.jsx`, `Eleves.jsx`, `AnglaisAdmin.jsx` |
 | **Pédagogie** | Programme (chapitres, compétences), cours et résumés, exercices, séances d'anglais, ressources, file de relecture | `Contenu.jsx`, `Exercices.jsx`, `SeancesAnglaisAdmin.jsx`, `RessourcesAdmin.jsx` |
 | **Pilotage** | Tableaux de bord (lot C), journal | `TableauDeBord.jsx`, `Journal.jsx` |
-| **Configuration** | Domaines (actif, public), niveaux, rôles et habilitations, réglages, domaines interdits des ressources ; offres (lot 1) | nouveau |
+| **Configuration** | Domaines (actif, public), niveaux, rôles et habilitations, réglages, domaines interdits des ressources | nouveau |
 
 - **EA.1** Recherche globale (compte, élève, classe, contenu par code ou titre) depuis toutes les pages.
 - **EA.2** Listes paginées avec filtres (domaine, niveau, statut, actif) et export CSV, sur le modèle de la liste des élèves.
@@ -402,7 +388,6 @@ administrateurs entrent dans l'admin (validateurs de maths, lot B) ; tableaux de
 | **Anglais** | Admin, référents | Groupes et élèves actifs, séances faites, progression « I can », réussite aux QCM de grammaire, **taux de préparation des séances** |
 | **Professeurs** | Admin | Activité de chaque professeur : classes, élèves actifs, séances de ses élèves, dernière connexion ; professeurs inactifs à relancer |
 | **Validation** | Admin, validateurs | Contenus soumis, à corriger, publiés par semaine ; délai de relecture ; charge par validateur ; couverture par domaine |
-| **Commercial** (lot 1) | Admin | Inscriptions, essais, conversions, abonnés actifs, revenu récurrent, résiliations |
 
 - **EC.1** Chaque tableau a une période (7, 30, 90 jours, année scolaire), un filtre de niveau et un export CSV.
 - **EC.2** « Pas de données » est affiché différemment de « 0 » ; une période sans activité ne casse pas les courbes.
@@ -428,19 +413,19 @@ administrateurs entrent dans l'admin (validateurs de maths, lot B) ; tableaux de
 
 ---
 
-## 9. Lot 1 — Commercialisation enseignant
+## 9. Lot 1 — Ouverture aux enseignants
 
 ### 9.0 Prérequis
 
 - **E1.0** *(fait)* Aucun compte enseignant ne peut modifier la banque commune. Reste : limiter la lecture de la
   banque (`GET /enseignants/questions`, avec solutions) aux chapitres ouverts dans ses classes.
 - **E1.0-bis** L'inscription est fermée par le réglage `PKP_INSCRIPTION_OUVERTE=false` tant que la recette n'est pas
-  passée ; les pages commerciales ne sont pas publiées avant.
+  passée ; les pages d'inscription ne sont pas publiées avant.
 
 ### 9.1 Inscription et compte
 
 - **E1.1** Inscription en libre-service : nom, e-mail, mot de passe (12 caractères minimum), domaine(s) enseigné(s),
-  acceptation des CGU/CGV et de la politique de confidentialité (horodatée, avec la version du document). Le compte
+  acceptation des CGU et de la politique de confidentialité (horodatée, avec la version du document). Le compte
   reçoit l'habilitation `professeur` des domaines choisis, s'ils sont `public`.
 - **E1.2** Vérification de l'e-mail par lien à usage unique, valable 24 h ; avant vérification, pas d'inscription d'élèves.
 - **E1.3** Mot de passe oublié : lien à usage unique valable 1 h, jetons stockés hachés ; changer le mot de passe ferme
@@ -448,8 +433,7 @@ administrateurs entrent dans l'admin (validateurs de maths, lot B) ; tableaux de
 - **E1.4** Pas d'énumération des comptes : même réponse que l'e-mail existe ou non.
 - **E1.5** Limitation des tentatives par IP et par adresse (mécanisme de `limitation.py`).
 - **E1.6** L'enseignant modifie son nom et son e-mail (nouvelle vérification), exporte les données de ses classes et
-  peut supprimer son compte. Ne subsiste que ce qu'impose l'obligation comptable (factures chez Stripe ; identifiant
-  client, nom et e-mail de facturation isolés, sans accès au service).
+  peut supprimer son compte.
 - **E1.7** La création par l'admin (lot A) reste disponible pour le support.
 
 ### 9.2 Envoi d'e-mails
@@ -457,74 +441,54 @@ administrateurs entrent dans l'admin (validateurs de maths, lot B) ; tableaux de
 - **E1.8** Prestataire d'e-mails transactionnels hébergé dans l'UE (décision **D4**), domaine authentifié (SPF, DKIM,
   DMARC), modèles en français, sans traceur.
 - **E1.9** Messages : vérification, mot de passe oublié, invitation (équipe et parents), bienvenue, demande de correction
-  (lot B), confirmation d'abonnement, échec de paiement, fin d'essai à J-7, rappel avant reconduction, résiliation.
-  Les messages à date partent par une tâche planifiée quotidienne (modèle du conteneur `purge`), jamais deux fois ;
+  (lot B). Les messages à date partent par une tâche planifiée quotidienne (modèle du conteneur `purge`), jamais deux fois ;
   les adresses en échec permanent ne reçoivent plus rien.
 
-### 9.3 Offres, abonnements et droits
+### 9.3 Droits et plafonds
 
-| Table | Rôle | Champs principaux |
-|---|---|---|
-| `offre` | Catalogue | `code`, `max_classes`, `max_eleves`, `domaines`, `fonctions`, `stripe_price_id`, `active` |
-| `abonnement` | État commercial d'un enseignant | `enseignant_id`, `offre_id`, `statut`, `stripe_customer_id`, `stripe_subscription_id`, `fin_periode`, `essai_jusqu_au` |
-| `evenement_stripe` | Idempotence et audit | `id` de l'événement Stripe (clé primaire), `type`, `recu_le`, `traite` |
-
-Statuts : ceux de Stripe (`trialing`, `active`, `past_due`, `canceled`, `unpaid`), plus `essai` (sans carte, géré dans
-PKP) et `decouverte`.
-
-- **E1.10** **Un seul point de calcul des droits** (`droits_de(enseignant)`) : offre effective, plafonds, domaines.
-  `past_due` conserve l'offre 7 jours ; au-delà, retour en Découverte. Relances Stripe alignées sur ces 7 jours.
+- **E1.10** **Un seul point de calcul des droits** (`droits_de(enseignant)`) : domaines et plafonds éventuels, lus
+  dans des données modifiables sans redéploiement.
 - **E1.11** Plafonds vérifiés **côté serveur**. Passer sous un plafond ne supprime **jamais** de données : les classes
   en trop passent en lecture seule (l'enseignant choisit lesquelles), les élèves déjà inscrits continuent de travailler.
-- **E1.12** Essai de 30 jours sans carte (décision **D2**), commençant à la vérification de l'e-mail ; le client Stripe
-  n'est créé qu'au premier passage par Checkout.
+- E1.12 à E1.16 (essai, abonnements, paiement, facturation) : retirés de la version PKP Éducation (#88).
 
-### 9.4 Paiement (Stripe)
+### 9.4 Paiement
 
-- **E1.13** Souscription par **Stripe Checkout**, gestion par **Customer Portal** ; aucune donnée bancaire chez PKP ;
-  `client_reference_id` et réutilisation du client existant ; redirections, donc pas de script Stripe dans la CSP.
-- **E1.14** État de l'abonnement mis à jour **uniquement par webhook** (`checkout.session.completed`,
-  `customer.subscription.*`, `invoice.paid`, `invoice.payment_failed`), signature vérifiée, traitement idempotent,
-  relecture de l'abonnement chez Stripe en cas de désordre.
-- **E1.15** Factures émises par Stripe avec les mentions légales du vendeur (régime de TVA selon **D5**).
-- **E1.16** Clés uniquement dans `.env`, clés de test hors production ; route de webhook exclue de la limitation globale.
+Sans objet dans PKP Éducation (#88).
 
 ### 9.5 Interface
 
-- **E1.17** Pages publiques, mises en ligne à l'ouverture seulement : accueil commercial, tarifs, inscription, mentions
-  légales, CGU/CGV, politique de confidentialité, contrat de sous-traitance.
-- **E1.18** Espace enseignant, onglet « Mon compte » : offre, utilisation (« 3/5 classes, 87/150 élèves »),
-  renouvellement, « S'abonner », « Gérer mon abonnement ».
-- **E1.19** Bandeaux : essai (jours restants), échec de paiement, retour en Découverte.
-- **E1.20** Administration commerciale : liste des comptes avec offre et statut dans l'espace Comptes, tableau de bord
-  commercial (lot C), suspension d'un compte, journal. Le tableau de bord Stripe reste la référence pour la facturation.
-  *(Remplace « pas d'interface d'administration web en V2 » de la v1.1 : elle existe déjà.)*
+- **E1.17** Pages publiques, mises en ligne à l'ouverture seulement : inscription, mentions légales, CGU, politique de
+  confidentialité, contrat de sous-traitance.
+- **E1.18** Espace enseignant, onglet « Mon compte » : utilisation (« 3/5 classes, 87/150 élèves ») si des plafonds
+  s'appliquent.
+- E1.19 (bandeaux d'essai et de paiement) : retiré (#88).
+- **E1.20** Administration : liste des comptes avec leur utilisation dans l'espace Comptes, suspension d'un compte,
+  journal. *(Remplace « pas d'interface d'administration web en V2 » de la v1.1 : elle existe déjà.)*
 
-### 9.6 Prérequis d'exploitation avant la première vente
+### 9.6 Prérequis d'exploitation avant l'ouverture
 
 - **E1.21** Vrai nom de domaine et e-mail d'envoi sur ce domaine.
 - **E1.22** **Sauvegarde automatique** quotidienne de PostgreSQL, chiffrée, hors de la VM (stockage objet UE), 30 jours.
   **Restauration testée**, documentée et chronométrée. Obligatoire aussi **avant chaque migration de données** des lots A et B.
 - **E1.23** Supervision : sonde externe sur `/api/health` toutes les 5 min, alerte disque à 80 %, erreurs de l'API consultables.
-- **E1.24** Environnement de **recette** distinct (base séparée, clés Stripe de test).
+- **E1.24** Environnement de **recette** distinct (base séparée).
 - **E1.25** Hébergement dans l'UE (décision **D6**).
 
 ### 9.7 Lot 1-bis — Centres de soutien
 
-Table `organisation`, enseignants rattachés, responsable qui invite par e-mail, facturation au nombre d'élèves
-(virement possible), tableau de bord du responsable agrégé par classe et par enseignant.
+Table `organisation`, enseignants rattachés, responsable qui invite par e-mail, tableau de bord du responsable
+agrégé par classe et par enseignant.
 
 ### 9.8 Recette du lot 1
 
 0. Un compte enseignant ne lit les solutions que des chapitres ouverts dans ses classes.
 1. Un enseignant s'inscrit, vérifie son e-mail, crée une classe et inscrit des élèves, sans intervention.
 2. Mot de passe oublié : lien à usage unique qui expire ; anciennes sessions fermées.
-3. Paiement en mode test : l'offre ne s'active qu'au webhook ; rejouer l'événement ne change rien.
-4. Échec de paiement : bandeau, accès maintenu 7 jours, retour en Découverte **sans perte de données**.
-5. Plafonds refusés côté API, même en appel direct.
-6. Un enseignant ne voit jamais les classes, élèves ni abonnement d'un autre.
-7. Sauvegarde restaurée sur une VM vierge, procédure chronométrée.
-8. Pages juridiques en ligne, version acceptée enregistrée à l'inscription.
+3. Plafonds refusés côté API, même en appel direct ; passer sous un plafond ne supprime aucune donnée.
+4. Un enseignant ne voit jamais les classes ni les élèves d'un autre.
+5. Sauvegarde restaurée sur une VM vierge, procédure chronométrée.
+6. Pages juridiques en ligne, version acceptée enregistrée à l'inscription.
 
 ---
 
@@ -571,7 +535,7 @@ Pour chaque domaine, dans l'ordre des vagues du § 3.1 :
 2. contenu produit et validé jusqu'au seuil **D13** ;
 3. au moins un validateur habilité qui n'est pas l'auteur principal ;
 4. recette des parcours élève et professeur sur ce domaine ;
-5. passage à `public`, puis ajout du domaine aux offres.
+5. passage à `public`.
 
 Le français exige en plus son module d'exercices (EX.5) ; il n'est pas chiffré dans ce document.
 
@@ -587,17 +551,14 @@ Le français exige en plus son module d'exercices (EX.5) ; il n'est pas chiffré
 - **E8.1** Mettre à jour `docs/RGPD.md` : registre des traitements (dont les comptes parents et la table `evenement`),
   durées de conservation, procédure de violation de données (72 h).
 - **E8.2** Les élèves restent pseudonymes. Les comptes parents concernent des mineurs : **analyse spécifique avant
-  toute offre Famille**, et probablement une analyse d'impact.
+  toute extension de l'espace famille**, et probablement une analyse d'impact.
 - **E8.3** Les noms d'auteurs et de validateurs sont des données personnelles ; s'ils sont publiés dans un dépôt public,
   accord écrit ou pseudonyme stable.
 
 ### 12.2 Documents à produire (relecture par un juriste recommandée)
 
-Mentions légales, CGU, CGV, politique de confidentialité, contrat de sous-traitance. L'acheteur est souvent un
-**consommateur** (enseignant qui paie de sa poche) :
-- **E8.4** Droit de rétractation de 14 jours, ou renonciation expresse recueillie à Checkout (case dédiée, horodatée).
-- **E8.5** Médiateur de la consommation désigné, prix affichés TTC.
-- **E8.6** Rappel avant chaque reconduction annuelle, résiliation en ligne en quelques clics.
+Mentions légales, CGU, politique de confidentialité, contrat de sous-traitance. (E8.4 à E8.6, propres à la vente à
+des consommateurs, sont retirés de la version PKP Éducation, #88.)
 
 ### 12.3 Propriété intellectuelle
 
@@ -612,7 +573,7 @@ limites légales (décision **D12**).
 
 | Domaine | Exigence |
 |---|---|
-| Architecture | Pile actuelle conservée (React/Vite, FastAPI, SQLAlchemy/Alembic, PostgreSQL, moteur Python, Docker). Nouveaux modules : `app/permissions.py`, `app/domaines.py`, `app/validation.py`, `app/facturation.py`, `app/emails.py`. Migrations numérotées à partir de **0023** |
+| Architecture | Pile actuelle conservée (React/Vite, FastAPI, SQLAlchemy/Alembic, PostgreSQL, moteur Python, Docker). Nouveaux modules : `app/permissions.py`, `app/domaines.py`, `app/validation.py`, `app/emails.py`. Migrations numérotées à partir de **0023** |
 | Migration | Démarche **étendre → migrer → basculer → retirer** : ajout sans suppression, script de migration reproductible avec contrôles d'intégrité, bascule par réglage, retrait après recette. Sauvegarde vérifiée avant chaque migration de données |
 | API | Routes existantes conservées. Un préfixe `/api/v2` seulement pour un contrat incompatible, pas par principe |
 | Autorisations | Contrôle côté serveur sur chaque route par `exiger(permission, domaine)` (EX.7) ; cloisonnement par élève, famille, classe et domaine |
@@ -630,16 +591,14 @@ limites légales (décision **D12**).
 
 | Indicateur | Question | Dès le lot |
 |---|---|---|
-| Couverture validée par domaine | Peut-on vendre ce domaine ? | 0 |
+| Couverture validée par domaine | Peut-on ouvrir ce domaine ? | 0 |
 | Délai de relecture | La production suit-elle ? | B |
 | Classes et élèves actifs par domaine | Le produit est-il utilisé ? | C |
 | Réponses par élève actif et par semaine | Engagement | C |
 | Consultation des corrections | Les corrigés servent-ils ? | 0 |
 | Parents actifs | L'espace famille a-t-il une valeur ? | C |
-| Inscriptions, passage de l'essai au paiement | Les enseignants paient-ils ? | 1 |
-| Résiliations et renouvellements | Satisfaction durable | 1 |
 
-S'y ajoutent des entretiens avec les 10 premiers enseignants : temps gagné, fonctions manquantes, prix acceptable.
+S'y ajoutent des entretiens avec les 10 premiers enseignants : temps gagné, fonctions manquantes.
 
 ---
 
@@ -647,22 +606,17 @@ S'y ajoutent des entretiens avec les 10 premiers enseignants : temps gagné, fon
 
 | # | Décision | Recommandation |
 |---|---|---|
-| D1 | Premier client : enseignant indépendant ou centre | Enseignant indépendant ; centre en lot 1-bis |
-| D2 | Essai gratuit | 30 jours sans carte, puis Découverte |
 | D3 | Ne servir que les questions validées en production | Oui, chapitre par chapitre (E0.4) |
-| D4 | Prestataire d'e-mails | Hébergé dans l'UE, choisi sur la délivrabilité et le prix |
-| D5 | Statut juridique et TVA du vendeur | Avec un comptable, avant la première facture |
+| D4 | Prestataire d'e-mails | Hébergé dans l'UE, choisi sur la délivrabilité |
 | D6 | Hébergeur de production | Une VM dans l'UE ; région à confirmer |
-| D7 | Domaines vendus au lancement | Maths lycée seul, ou Maths lycée + Anglais collège |
-| D8 | Qui relit, à quel rythme, pour chaque domaine | **À prendre en premier** : elle fixe la date de vente |
-| D9 | Ce que donne l'offre Découverte | Tous les chapitres, mais corrigés détaillés, devoirs et vue de classe réservés à l'offre payante |
+| D8 | Qui relit, à quel rythme, pour chaque domaine | **À prendre en premier** : elle fixe la date d'ouverture des domaines |
 | D10 | Avancer la vue de classe au lot 1 | Oui |
 | D11 | Compte unique pour tous les utilisateurs (proposition V2.0) | **Non** : trois familles de comptes, rôles avec périmètre pour l'équipe (§ 3.2) |
 | D12 | Cadrage du français (types d'exercices, textes, auteurs) | Fiche dédiée avant tout développement ; pas avant l'ouverture des vagues 1 et 2 |
 | D13 | Seuil d'ouverture publique d'un domaine | Par exemple 80 % des compétences d'au moins un niveau couvertes par du contenu publié |
-| D14 | Abonnement par domaine ou tous domaines inclus | Par domaine au lancement, bouquet plus tard |
 
-Ordre conseillé : **D8** et **D5** (elles bloquent la vente), puis **D1**, **D7** et **D9** ensemble, puis les autres.
+Ordre conseillé : **D8** d'abord, puis les autres. D1, D2, D5, D7, D9 et D14, propres à la vente, sont retirées de la
+version PKP Éducation (#88).
 
 ---
 
@@ -672,14 +626,12 @@ Ordre conseillé : **D8** et **D5** (elles bloquent la vente), puis **D1**, **D7
 
 | Risque | Effet | Parade |
 |---|---|---|
-| Relecture plus longue que prévu (chemin critique) | Retard de la vente | D8 en premier ; vendre d'abord un sous-ensemble 100 % validé |
+| Relecture plus longue que prévu (chemin critique) | Retard de l'ouverture | D8 en premier ; ouvrir d'abord un sous-ensemble 100 % validé |
 | Périmètre trop large pour l'équipe | Rien n'est fini | Ordre strict des lots ; un domaine n'ouvre qu'au seuil D13 |
 | Régression de la connexion élève ou des séances pendant la migration | Classes bloquées en cours | Comptes élèves inchangés (D11), bascule par réglage, suite de non-régression |
 | Migration des rôles incorrecte | Accès perdu ou trop large | Tests sur données de référence, anciennes colonnes conservées une version |
-| Offre gratuite suffisante | Personne ne paie | D9 |
 | Erreur dans une correction publiée | Perte de confiance | Moteur + relecteur humain, signalement par l'enseignant, versions |
-| Incident de paiement non synchronisé | Accès faux | Webhook idempotent, relecture chez Stripe, période de grâce |
-| Perte de données | Fatal pour un service payant | Sauvegarde automatique et restauration testée avant la première migration des lots A et B |
+| Perte de données | Fatal pour le service | Sauvegarde automatique et restauration testée avant la première migration des lots A et B |
 | VM unique | Indisponibilité | Supervision et reconstruction scriptée (`deploy/installer-oracle.sh`) |
 
 ### 16.2 Ordre de grandeur de l'effort (indicatif, développement seul)
@@ -702,8 +654,9 @@ Ordre conseillé : **D8** et **D5** (elles bloquent la vente), puis **D1**, **D7
 | Version | Date | Changements |
 |---|---|---|
 | 1.0 | 30/10/2026 | Version de cadrage initiale |
-| 1.1 | 30/10/2026 | Relecture confrontée au code (faille E1.0, réglage des questions non validées, YAML aligné sur le schéma, Stripe, droit de la consommation, décisions D9 et D10, effort de relecture) |
-| 2.1 | 03/11/2026 | Fusion avec la proposition « PKP Éducation V2.0 » du 3 novembre. État des lieux refait sur `origin/main` `75adc1a` (branches déjà fusionnées, parents, versions des leçons, validation anglais, TOTP, E1.0 corrigée). Ajout de l'architecture cible (six domaines, habilitations avec périmètre, bibliothèque et validation unifiées, données d'activité) et des lots A (administration et rôles), B (validation unifiée), C (pilotage) et D (nouveaux domaines). La base devient la référence après import (remplace « contenu uniquement en YAML »). L'admin web est dans le périmètre (remplace E1.20). Migrations à partir de 0023. Compte unique écarté (D11). Décisions D7, D11 à D14. Règle « préparer la vente sans l'annoncer » |
+| 1.1 | 30/10/2026 | Relecture confrontée au code (faille E1.0, réglage des questions non validées, YAML aligné sur le schéma, volet commercial retiré en 2.5, décision D10, effort de relecture) |
+| 2.1 | 03/11/2026 | Fusion avec la proposition « PKP Éducation V2.0 » du 3 novembre. État des lieux refait sur `origin/main` `75adc1a` (branches déjà fusionnées, parents, versions des leçons, validation anglais, TOTP, E1.0 corrigée). Ajout de l'architecture cible (six domaines, habilitations avec périmètre, bibliothèque et validation unifiées, données d'activité) et des lots A (administration et rôles), B (validation unifiée), C (pilotage) et D (nouveaux domaines). La base devient la référence après import (remplace « contenu uniquement en YAML »). L'admin web est dans le périmètre (remplace E1.20). Migrations à partir de 0023. Compte unique écarté (D11). Décisions D7, D11 à D14. Règle « préparer l'ouverture sans l'annoncer » |
 | 2.2 | 03/11/2026 | Validateurs qualifiés par matière (EX.9-bis) : une, deux matières ou plus, par cycle et éventuellement par niveau ; le rôle admin ne donne plus le droit de valider ; contenu sans validateur habilité laissé `soumis` ; migration des admins actuels en validateurs de Maths lycée (EX.8) ; grille de qualifications dans l'écran des comptes (EA.5) ; contrôle serveur EB.0, file de relecture filtrée (EB.3), recette 2-bis |
 | 2.3 | 03/11/2026 | Premier incrément du lot A réalisé (§ 6.5). Le rôle admin reste sur `enseignant.role` (EX.6) ; EX.2 reporté ; familles cherchées par e-mail ou par classe, sans liste complète (EA.8) |
 | 2.4 | 03/11/2026 | Lot A terminé (§ 6.5) : domaine enregistré (EX.2, migration 0024), sélecteur de domaine et recherche globale (EA.1, EA.2, recette 5), table des permissions (EX.7, EA.3), export des données d'un parent (EA.12), accès des validateurs non enseignants à la validation d'anglais ; EA.4 sans objet |
+| 2.5 | 05/12/2026 | Version PKP Éducation, service associatif : retrait des offres, prix, essai, abonnements, paiement, facturation et CGV (§ 2, lot 1, § 12.2, § 14 à § 16) et des décisions D1, D2, D5, D7, D9 et D14 (#88) |
